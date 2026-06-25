@@ -1,112 +1,65 @@
-# INY1105 — EA3: Orquestación de Contenedores con Kubernetes y AWS EKS
-
-**INY1105 — Infraestructura de Aplicaciones I**  
-DuocUC · Escuela de Informática y Telecomunicaciones · 2026/1
-
----
-
-## Instrucciones
-
-### 1. Crea tu propio repositorio desde este template
-
-1. Haz clic en el botón **"Use this template"** → **"Create a new repository"**
-2. En el campo **Repository name** escribe: `iny1105-ea3-nombre-apellido` (usa tu nombre real)
-3. Selecciona **Private**
-4. Haz clic en **"Create repository"**
-
-> **Importante:** El repositorio debe quedar en **tu cuenta personal** de GitHub.  
-> El nombre debe seguir el formato `iny1105-ea3-nombre-apellido` exactamente.
+# Evaluación Parcial N°3 - Infraestructura de Aplicaciones I
+**Estudiante:** Abraham Mauricio Ravelo Manzul  
+**Institución:** Duoc UC  
+**Caso de Estudio:** Orquestación de Contenedores con Kubernetes (AWS EKS) - Caso PMOTrack
 
 ---
 
-### 2. Clona tu repositorio
+## 1. Descripción de la Arquitectura Desplegada
+Se ha diseñado e implementado una infraestructura tolerante a fallos y escalable de dos capas en un clúster administrado de AWS EKS para la consultora PMOTrack:
+* **Capa de Datos (Backend):** Una base de datos PostgreSQL 16 desacoplada y securizada mediante objetos de configuración nativos, respaldada por almacenamiento persistente que trasciende al ciclo de vida de los Pods.
+* **Capa de Aplicación (Frontend):** La plataforma Redmine 5 conectada internamente hacia la base de datos y expuesta hacia redes externas a través de un mapeo de puertos estáticos.
+* **Control y Escalabilidad:** Un controlador automatizado HPA que gestiona dinámicamente las réplicas del frontend en base al uso de recursos de CPU.
 
+## 2. Decisiones Técnicas Adoptadas
+* **Imágenes Utilizadas:** `postgres:16` para consistencia estructural en almacenamiento, y `redmine:5` como stack estable del frontend.
+* **Seguridad:** Uso de un objeto `Secret` nativo en Kubernetes para encapsular variables críticas de conexión de base de datos (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`).
+* **Persistencia (PV / PVC):** Creación de un volumen persistente de tipo `hostPath` con política de retención para salvaguardar la integridad relacional frente a caídas imprevistas del Pod del motor de datos.
+* **Estrategia de Servicios:** Un servicio tipo `ClusterIP` para aislar perimetralmente a PostgreSQL de accesos externos, y un servicio tipo `NodePort` (puerto 30080) para dar salida web pública controlada a Redmine.
+* **Autoscaling (HPA):** Configurado con límites estrictos de CPU para monitoreo ágil y escalado dinámico desde 1 hasta 5 réplicas ante incrementos que superen el 50% de uso.
+
+---
+
+## 3. Guía de Despliegue Paso a Paso
+
+### Paso 1: Inicialización y Namespace
+Creación del espacio de trabajo aislado en Kubernetes:
 ```bash
-git clone https://github.com/tu-usuario/iny1105-ea3-nombre-apellido.git
-cd iny1105-ea3-nombre-apellido
+kubectl create namespace pmotrack
 ```
 
----
-
-### 3. Estructura del repositorio
-
-```
-iny1105-ea3-nombre-apellido/
-├── act31/                  ← Act 3.1: Introducción a Kubernetes y AWS EKS
-│   ├── Dockerfile          ← completar: imagen base Prometheus
-│   ├── manifests/
-│   │   ├── deployment.yaml ← completar: secciones TODO
-│   │   └── service.yaml    ← completar: secciones TODO
-│   └── README.md
-├── act32/                  ← Act 3.2: Objetos de Kubernetes
-│   ├── manifests/
-│   │   ├── deployment.yaml
-│   │   ├── service.yaml
-│   │   └── configmap.yaml  ← completar: secciones TODO
-│   └── README.md
-├── act33/                  ← Act 3.3: WordPress + MySQL (almacenamiento, networking y autoscaling)
-│   ├── manifests/          ← PVC (EBS/EFS), Deployments, Services, Ingress (ALB),
-│   │                          HPA y NetworkPolicy
-│   └── README.md
-├── commons/
-│   └── scripts/
-│       ├── setup-cloudshell.sh ← instala kubectl y Terraform en AWS CloudShell
-│       ├── create-cluster.sh   ← crea el cluster EKS
-│       ├── delete-cluster.sh   ← elimina el cluster EKS
-│       └── apply-manifests.sh  ← SOLO act31: aplica todos los manifiestos de una vez
-├── .gitignore
-└── README.md               ← este archivo
-```
-
----
-
-### 4. Flujo de trabajo por actividad
-
-```
-[1] Leer el README.md de la carpeta actXX/
-        ↓
-[2] Completar los archivos marcados con # TODO
-        ↓
-[3] Aplicar los manifiestos con kubectl apply
-        ↓
-[4] Verificar el despliegue con kubectl get pods/svc
-        ↓
-[5] Hacer commit y push con tus cambios
-```
-
----
-
-### 5. Scripts de utilidad
-
-Desde la raíz del repositorio:
-
+### Paso 2: Despliegue del Almacenamiento y Secretos
+Aplicación de credenciales cifradas e infraestructura lógica de disco:
 ```bash
-# Crear el cluster EKS (necesario al inicio de cada clase)
-bash commons/scripts/create-cluster.sh
-
-# Eliminar el cluster EKS (obligatorio al terminar cada clase)
-bash commons/scripts/delete-cluster.sh
-
-# Aplicar todos los manifiestos de UNA actividad (solo act31)
-bash commons/scripts/apply-manifests.sh act31
+kubectl apply -f manifests/postgres-secret.yaml
+kubectl apply -f manifests/postgres-storage.yaml
 ```
 
-> **Importante:** El script `apply-manifests.sh` se usa **solo en la Act 3.1**,
-> como introducción. En las actividades 3.2, 3.3 y 3.4 aplicarás los manifiestos
-> **manualmente** con `kubectl apply -f manifests/<archivo>.yaml`, respetando el
-> orden indicado en el README de cada actividad. Así aprendes las dependencias
-> entre objetos de Kubernetes.
-
----
-
-### 6. Subir tu trabajo
-
+### Paso 3: Despliegue de Base de Datos (PostgreSQL)
+Lanzamiento de la persistencia de datos interna:
 ```bash
-git add .
-git commit -m "feat: act3X completada - Nombre Apellido"
-git push origin main
+kubectl apply -f manifests/postgres-deployment.yaml
+```
+
+### Paso 4: Despliegue de la Aplicación (Redmine)
+Lanzamiento de las interfaces webs del frontend conectadas a la base de datos:
+```bash
+kubectl apply -f manifests/redmine-deployment.yaml
+```
+
+### Paso 5: Configuración de Métricas y Autoscaling
+Inyección del clúster de métricas y balanceo elástico:
+```bash
+kubectl apply -f manifests/hpa.yaml
 ```
 
 ---
 
-*Docente: Rodrigo Aguilar G. — r.aguilarg@profesor.duoc.cl*
+## 4. Evidencias de Funcionamiento
+Todas las capturas que validan el cumplimiento riguroso de la rúbrica se encuentran adjuntas y debidamente indexadas en la carpeta `evidencias/`:
+1.  **01-Nodes.jpg** - Clúster de AWS EKS completamente activo y nodos en Ready.
+2.  **02-get-all.jpg** - Listado integral de Pods, Servicios y Deployments operando con éxito.
+3.  **03-pvc-bound.jpg** - Confirmación Bound del almacenamiento persistente de PostgreSQL.
+4.  **04-redmine-browser.jpg** - Interfaz de Redmine cargada exitosamente mediante IP pública en navegador web.
+5.  **05-hpa.jpg** - HorizontalPodAutoscaler levantado con umbrales del 50%.
+6.  **06-persistencia.jpg** y **06-persistencia2.jpg** - Comprobación de retención de proyectos tras recrear el Pod de la base de datos.
